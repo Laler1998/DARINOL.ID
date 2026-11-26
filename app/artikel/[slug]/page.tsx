@@ -11,11 +11,10 @@ import {
 import { BRAND_NAME } from "@/lib/brand";
 import { isLowQualityHeadline } from "@/lib/news-quality";
 import { articleSummaryHref } from "@/lib/article-summary";
+import { siteUrl } from "@/lib/site-url";
 import { ArticleNewsPanel } from "@/components/article-news-panel";
 import "@/components/darinol.css";
 import "./article-page.css";
-
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.darinol.online";
 
 type ArticleSearchParams = {
   title?: string | string[];
@@ -157,6 +156,7 @@ export async function generateMetadata({
   return {
     title: article.title,
     description,
+    robots: { index: false, follow: true },
     alternates: { canonical },
     openGraph: {
       type: "article",

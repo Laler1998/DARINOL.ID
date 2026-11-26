@@ -985,6 +985,11 @@ export default function DarinolHome({ initialPayload, initialSponsors }: Darinol
         <footer className="dn-wrap dn-footer">
           <span>© Darinol</span>
           <span>{language === "id" ? "Radar tren dan berita terbaru" : "Trend radar and latest news"}</span>
+          <nav className="flex flex-wrap gap-4" aria-label={language === "id" ? "Informasi Darinol" : "About Darinol"}>
+            <a className="text-darinol-primary hover:underline" href="/tentang">{language === "id" ? "Tentang Darinol" : "About Darinol"}</a>
+            <a className="text-darinol-primary hover:underline" href="https://www.instagram.com/darinol.online/" target="_blank" rel="noopener noreferrer">Instagram</a>
+            <a className="text-darinol-primary hover:underline" href="https://www.tiktok.com/@darinol.online" target="_blank" rel="noopener noreferrer">TikTok</a>
+          </nav>
         </footer>
       </div>
 

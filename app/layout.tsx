@@ -4,10 +4,9 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { ServiceWorker } from "@/components/service-worker";
 import { BRAND_NAME } from "@/lib/brand";
+import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
 
-
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.darinol.online";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -111,6 +110,10 @@ const structuredData = {
       "@id": `${siteUrl}/#organization`,
       name: BRAND_NAME,
       url: siteUrl,
+      sameAs: [
+        "https://www.instagram.com/darinol.online/",
+        "https://www.tiktok.com/@darinol.online",
+      ],
       logo: {
         "@type": "ImageObject",
         url: `${siteUrl}/darinol-icon-512.png`,

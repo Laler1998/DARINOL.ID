@@ -8,6 +8,7 @@ import "./sponsor-page.css";
 export const metadata: Metadata = {
   title: "Pasang Iklan",
   description: "Ajukan penempatan promosi brand atau produk di Darinol Trend Radar.",
+  alternates: { canonical: "/pasang-iklan" },
 };
 
 export default async function SponsorInquiryPage({ searchParams }: { searchParams: Promise<{ placement?: string }> }) {

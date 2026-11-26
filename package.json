@@ -16,16 +16,16 @@
     "@neondatabase/serverless": "^1.0.2",
     "@openrouter/ai-sdk-provider": "^3.0.0",
     "@vercel/analytics": "^2.0.1",
-    "@vercel/blob": "^2.8.2",
+    "@vercel/blob": "2.4.0",
     "@vercel/speed-insights": "^2.0.0",
     "ai": "^7.0.83",
     "framer-motion": "^12.40.0",
-    "next": "latest",
+    "next": "16.4.6",
     "react": "latest",
     "react-dom": "latest",
     "resend": "^6.34.1",
     "rss-parser": "^3.13.0",
-    "zod": "^4.4.3"
+    "zod": "4.6.6"
   },
   "devDependencies": {
     "@types/node": "latest",
@@ -33,9 +33,9 @@
     "@types/react-dom": "latest",
     "autoprefixer": "latest",
     "cross-env": "^10.0.0",
-    "postcss": "latest",
+    "postcss": "8.5.23",
     "tailwindcss": "^3.4.17",
     "typescript": "latest",
-    "vitest": "^3.2.7"
+    "vitest": "4.1.12"
   }
 }
