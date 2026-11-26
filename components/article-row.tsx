@@ -7,6 +7,7 @@ import { categoryName, copy } from "@/lib/copy";
 import { formatRelativeTime } from "@/lib/format";
 import { isLowQualityHeadline } from "@/lib/news-quality";
 import { trackFunnel } from "@/lib/analytics";
+import { articleSummaryHref } from "@/lib/article-summary";
 import type { Language } from "@/lib/copy";
 import type { TopicArticle } from "@/lib/types";
 
@@ -79,7 +80,7 @@ export function ArticleRow({
 
   return (
     <a
-      href={article.slug ? `/artikel/${article.slug}` : article.url}
+      href={articleSummaryHref(article)}
       target={article.slug ? undefined : "_blank"}
       rel={article.slug ? undefined : "noreferrer"}
       onClick={() => trackFunnel("source_opened", { source: sourceName, category: categoryLabel ?? "unknown", is_culture: isCulture })}

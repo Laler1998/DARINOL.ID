@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import HomeClient from "@/components/home-client";
+import DarinolHome from "@/components/darinol-home";
 import { getActiveSponsors } from "@/lib/sponsors";
 import type { TrendsPayload } from "@/lib/types";
 
@@ -37,5 +37,5 @@ export default async function Page() {
   const initialPayload = await getInitialPayload();
   const initialSponsors = getActiveSponsors();
 
-  return <HomeClient initialPayload={initialPayload} initialSponsors={initialSponsors} />;
+  return <DarinolHome initialPayload={initialPayload} initialSponsors={initialSponsors} />;
 }

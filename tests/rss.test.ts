@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { articleSlug, matchesArticleSlug, normalizeArticleSlug } from "@/lib/rss";
+import { articleSlug, isRssSource, matchesArticleSlug, normalizeArticleSlug } from "@/lib/rss";
 
 describe("articleSlug", () => {
   it("creates unique slugs when the same title appears from the same source", () => {
@@ -14,6 +14,13 @@ describe("articleSlug", () => {
       source: { name: "Detik News" },
       url: "https://example.com/1",
     }, first)).toBe(true);
+  });
+
+  describe("RSS source registry", () => {
+    it("recognizes Katadata and JPNN articles for internal article pages", () => {
+      expect(isRssSource("Katadata")).toBe(true);
+      expect(isRssSource("JPNN")).toBe(true);
+    });
   });
 
   it("matches legacy slugs whose source name looks like a hash suffix", () => {

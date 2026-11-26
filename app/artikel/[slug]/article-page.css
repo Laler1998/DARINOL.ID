@@ -1,0 +1,354 @@
+.dn-article-root {
+  min-height: 100vh;
+}
+
+.dn-article-header {
+  position: relative;
+}
+
+.dn-article-back {
+  min-height: 42px;
+  padding: 10px 18px;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.dn-article-wrap {
+  padding-top: 30px;
+  padding-bottom: 80px;
+}
+
+.dn-article-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 24px;
+  color: var(--soft);
+  font-size: 12px;
+}
+
+.dn-article-breadcrumb a:hover {
+  color: var(--accent);
+}
+
+.dn-article-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(250px, 0.7fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.dn-article-aside {
+  min-height: 0;
+  max-height: min(80vh, 760px);
+  overflow: hidden;
+}
+
+.dn-article-card,
+.dn-article-related {
+  min-width: 0;
+  border-radius: 28px;
+}
+
+.dn-article-card {
+  padding: clamp(24px, 5vw, 52px);
+}
+
+.dn-article-eyebrow,
+.dn-article-meta,
+.dn-article-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.dn-article-eyebrow {
+  justify-content: space-between;
+  margin-bottom: 26px;
+}
+
+.dn-article-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 14px;
+  border: 1px solid rgba(255, 122, 69, 0.25);
+  border-radius: 999px;
+  background: rgba(255, 122, 69, 0.1);
+  color: #ffad86;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.dn-article-pill .dn-dot,
+.dn-article-label .dn-dot {
+  width: 7px;
+  height: 7px;
+}
+
+.dn-article-source-name {
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dn-article-title {
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(34px, 5vw, 58px);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+
+.dn-article-meta {
+  margin-top: 22px;
+  color: var(--soft);
+  font-size: 12px;
+}
+
+.dn-article-meta > span:first-child {
+  color: #ffad86;
+  font-weight: 650;
+}
+
+.dn-article-summary {
+  margin-top: 36px;
+  padding: 24px;
+  border: 1px solid rgba(255, 122, 69, 0.25);
+  border-radius: 20px;
+  background: linear-gradient(135deg, rgba(255, 122, 69, 0.11), rgba(255, 255, 255, 0.035));
+}
+
+.dn-article-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  color: #ffad86;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dn-article-summary-text {
+  margin: 16px 0 0;
+  color: var(--text);
+  font-size: clamp(17px, 2vw, 21px);
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.dn-article-disclaimer {
+  margin: 22px 0 0;
+  color: var(--soft);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.dn-article-actions {
+  margin-top: 28px;
+}
+
+.dn-article-actions .dn-btn {
+  min-height: 46px;
+  padding: 12px 18px;
+  font-size: 13px;
+}
+
+.dn-article-related {
+  padding: 24px;
+}
+
+.dn-article-related-link:hover .dn-article-related-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.dn-article-related {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.dn-article-related-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.dn-article-related-heading h2 {
+  margin: 8px 0 0;
+  color: var(--text);
+  font-size: 19px;
+  letter-spacing: -0.025em;
+}
+
+.dn-article-related-heading > span {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--soft);
+  font-size: 10px;
+}
+
+.dn-article-related h2 {
+  color: var(--text);
+}
+
+.dn-article-related-list {
+  display: grid;
+  min-height: 0;
+  flex: 1 1 auto;
+  gap: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+  scrollbar-width: thin;
+}
+
+.dn-article-related-link {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.035);
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.dn-article-related-link:hover {
+  border-color: rgba(255, 122, 69, 0.4);
+  background: rgba(255, 122, 69, 0.075);
+  transform: translateY(-1px);
+}
+
+.dn-article-related-source {
+  color: #ffad86;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.dn-article-related-title {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.dn-article-related-meta {
+  color: var(--soft);
+  font-size: 10px;
+}
+
+.dn-article-related-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.dn-article-related-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.dn-article-empty {
+  width: min(100% - 32px, 680px);
+  margin: clamp(72px, 15vh, 160px) auto;
+  padding: clamp(24px, 6vw, 52px);
+  border-radius: 28px;
+}
+
+.dn-article-empty h1 {
+  margin: 18px 0 12px;
+  color: var(--text);
+  font-size: clamp(32px, 6vw, 52px);
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+
+.dn-article-empty p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.dn-article-empty .dn-btn {
+  margin-top: 24px;
+}
+
+@media (max-width: 860px) {
+  .dn-article-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .dn-article-wrap {
+    padding-top: 22px;
+    padding-bottom: 44px;
+  }
+
+  .dn-article-grid {
+    gap: 14px;
+  }
+
+  .dn-article-card,
+  .dn-article-related {
+    border-radius: 22px;
+  }
+
+  .dn-article-card {
+    padding: 22px 18px;
+  }
+
+  .dn-article-eyebrow {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .dn-article-title {
+    font-size: clamp(32px, 10vw, 44px);
+  }
+
+  .dn-article-summary {
+    margin-top: 28px;
+    padding: 20px 17px;
+    border-radius: 17px;
+  }
+
+  .dn-article-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .dn-article-actions .dn-btn {
+    width: 100%;
+  }
+
+  .dn-article-related {
+    padding: 20px;
+  }
+}

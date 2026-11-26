@@ -11,6 +11,10 @@ export function LoadingOverlay({ active }: { active: boolean }) {
     <div className="loading-overlay loading-overlay-active" role="status" aria-live="polite" aria-label="Memuat konten">
       <div className="loading-overlay-stage w-full max-w-md p-5">
         <div className="w-full space-y-4 rounded-3xl border border-darinol-border/60 bg-darinol-surface/80 p-5">
+          <div className="flex items-center gap-3 text-sm text-darinol-muted">
+            <span className="loading-spinner" aria-hidden="true" />
+            <span>Memuat konten...</span>
+          </div>
           <span className="skeleton block h-5 w-36 rounded" />
           <span className="skeleton block h-32 rounded-2xl" />
           <span className="skeleton block h-4 w-4/5 rounded" />

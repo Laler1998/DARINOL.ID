@@ -5,11 +5,17 @@ import { CloseIcon } from "./icons";
 import { copy, type Language } from "@/lib/copy";
 import type { Topic } from "@/lib/types";
 
+type AgentMessage = {
+  role: "user" | "assistant";
+  content: string;
+  toolsUsed?: string[];
+};
+
 export function TrendAgent({ topics, language, open, onOpenChange }: { topics: Topic[]; language: Language; open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = copy[language];
-  const quickPrompts = [t.agentPromptFast, t.agentPromptWhy, t.agentPromptAngle];
+  const quickPrompts = [t.agentPromptFast, t.agentPromptWhy, t.agentPromptAngle, t.agentPromptBrief];
   const [message, setMessage] = useState("");
-  const [answer, setAnswer] = useState("");
+  const [messages, setMessages] = useState<AgentMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -28,21 +34,25 @@ export function TrendAgent({ topics, language, open, onOpenChange }: { topics: T
 
     setLoading(true);
     setError("");
-    setAnswer("");
 
     try {
       const response = await fetch("/api/agent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: question, topics }),
+        body: JSON.stringify({ message: question, topics: topics.slice(0, 30), history: messages.slice(-8) }),
       });
-      const payload = (await response.json()) as { answer?: string; error?: string };
+      const payload = (await response.json()) as { answer?: string; error?: string; toolsUsed?: string[] };
+      const answer = payload.answer;
 
-      if (!response.ok || !payload.answer) {
+      if (!response.ok || !answer) {
         throw new Error(payload.error ?? t.agentError);
       }
 
-      setAnswer(payload.answer);
+      const newMessages: AgentMessage[] = [
+        { role: "user", content: question },
+        { role: "assistant", content: answer, toolsUsed: payload.toolsUsed ?? [] },
+      ];
+      setMessages((current) => [...current, ...newMessages].slice(-16));
       setMessage("");
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : t.agentError);
@@ -85,7 +95,7 @@ export function TrendAgent({ topics, language, open, onOpenChange }: { topics: T
           </header>
 
           <div className="trend-agent-content">
-            {!answer && !error ? (
+            {!messages.length && !error ? (
               <div>
                 <p className="trend-agent-section-title">{t.agentQuickStart}</p>
                 <div className="trend-agent-prompts">
@@ -95,8 +105,25 @@ export function TrendAgent({ topics, language, open, onOpenChange }: { topics: T
                 </div>
               </div>
             ) : null}
+            {messages.map((item, index) => (
+              <div key={`${item.role}-${index}`} className={`trend-agent-turn trend-agent-turn--${item.role}`}>
+                <span>{item.role === "user" ? t.agentYou : t.agentName}</span>
+                <div className={item.role === "assistant" ? "trend-agent-answer" : "trend-agent-user-message"}>
+                  {item.content}
+                  {item.toolsUsed?.length ? (
+                    <p className="trend-agent-tool-note">
+                      {t.agentToolsUsed} {item.toolsUsed.map((name) => {
+                        if (name === "getRadarSnapshot") return t.agentToolSnapshot;
+                        if (name === "searchRadarTopics") return t.agentToolSearch;
+                        if (name === "inspectRadarTopic") return t.agentToolEvidence;
+                        return name;
+                      }).join(", ")}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            ))}
             {loading ? <div className="trend-agent-message" aria-live="polite">{t.agentLoading}</div> : null}
-            {answer ? <div className="trend-agent-answer">{answer}</div> : null}
             {error ? <div className="trend-agent-error" role="alert">{error}</div> : null}
           </div>
 

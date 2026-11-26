@@ -1,75 +1,74 @@
-import { generateText } from "ai";
 import { NextResponse } from "next/server";
 import { getTrendRadarModel } from "@/lib/openrouter";
-
-type AgentTopic = {
-  name?: string;
-  category?: string;
-  score?: number;
-  growth?: string;
-  source?: string;
-  articles?: Array<{ title?: string; source?: string }>;
-};
-
-type AgentRequest = {
-  message?: string;
-  topics?: AgentTopic[];
-};
-
-const systemPrompt = `Kamu adalah Darinol Radar Assistant. Jawab dalam Bahasa Indonesia kecuali pengguna meminta bahasa lain.
-Gunakan hanya konteks topik yang diberikan. Jangan mengarang angka, sumber, atau fakta yang tidak ada di konteks.
-Berikan jawaban praktis untuk creator: jelaskan sinyal, peluang angle konten, dan caveat jika datanya terbatas.
-Jangan menyalin artikel sumber. Ringkas dengan kata-kata sendiri dan arahkan pengguna ke sumber asli bila relevan.
-Jawaban maksimal 180 kata dan gunakan paragraf atau bullet singkat.`;
+import { agentRequestSchema, createTrendAgent } from "@/lib/trend-agent";
 
 export async function POST(request: Request) {
-  const model = getTrendRadarModel();
-  if (!model) {
-    return NextResponse.json(
-      { error: "OPENROUTER_API_KEY belum dikonfigurasi di server." },
-      { status: 503 },
-    );
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (contentLength > 120_000) {
+    return NextResponse.json({ error: "Ukuran request terlalu besar." }, { status: 413 });
   }
 
-  let body: AgentRequest;
+  let rawBody: string;
   try {
-    body = (await request.json()) as AgentRequest;
+    rawBody = await request.text();
   } catch {
     return NextResponse.json({ error: "Request tidak valid." }, { status: 400 });
   }
 
-  const message = body.message?.trim();
-  if (!message || message.length > 600) {
+  if (new TextEncoder().encode(rawBody).byteLength > 120_000) {
+    return NextResponse.json({ error: "Ukuran request terlalu besar." }, { status: 413 });
+  }
+
+  let payload: unknown;
+  try {
+    payload = JSON.parse(rawBody);
+  } catch {
+    return NextResponse.json({ error: "Request tidak valid." }, { status: 400 });
+  }
+
+  const language = typeof payload === "object" && payload !== null && "language" in payload && payload.language === "en"
+    ? "en"
+    : "id";
+  const parsed = agentRequestSchema.safeParse(payload);
+  if (!parsed.success) {
     return NextResponse.json(
-      { error: "Pertanyaan wajib diisi dan maksimal 600 karakter." },
+      { error: language === "en" ? "The question, conversation history, or radar data is invalid." : "Pertanyaan, riwayat, atau data radar tidak valid." },
       { status: 400 },
     );
   }
 
-  const topics = (body.topics ?? []).slice(0, 12).map((topic) => ({
-    name: topic.name,
-    category: topic.category,
-    score: topic.score,
-    growth: topic.growth,
-    source: topic.source,
-    articles: (topic.articles ?? []).slice(0, 3),
-  }));
+  const model = getTrendRadarModel();
+  if (!model) {
+    return NextResponse.json(
+      { error: language === "en" ? "OPENROUTER_API_KEY is not configured on the server." : "OPENROUTER_API_KEY belum dikonfigurasi di server." },
+      { status: 503 },
+    );
+  }
+
+  const { message, topics, history } = parsed.data;
+  const conversation = history
+    .slice(-8)
+    .map((item) => `${item.role === "user" ? "Pengguna" : "Darinol"}: ${item.content}`)
+    .join("\n");
 
   try {
-    const result = await generateText({
-      model,
-      system: systemPrompt,
-      prompt: `Pertanyaan pengguna:\n${message}\n\nKonteks Trend Radar:\n${JSON.stringify(topics)}`,
-      maxOutputTokens: 280,
+    const agent = createTrendAgent(model, topics, language);
+    const result = await agent.generate({
+      prompt: `${conversation ? `Riwayat percakapan:\n${conversation}\n\n` : ""}Pesan terbaru pengguna:\n${message}`,
+      abortSignal: request.signal,
     });
 
-    return NextResponse.json({ answer: result.text });
+    const toolsUsed = [...new Set(
+      result.steps.flatMap((step) => step.toolCalls.map((toolCall) => toolCall.toolName)),
+    )];
+
+    return NextResponse.json({ answer: result.text, toolsUsed });
   } catch (error) {
     return NextResponse.json(
       {
         error: error instanceof Error
-          ? `Agent gagal merespons: ${error.message}`
-          : "Agent gagal merespons.",
+          ? `${language === "en" ? "The agent failed to respond" : "Agent gagal merespons"}: ${error.message}`
+          : language === "en" ? "The agent failed to respond." : "Agent gagal merespons.",
       },
       { status: 502 },
     );

@@ -1,10 +1,70 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { articleSlug, fetchRssArticles, findRssArticle, type NormalizedRssArticle } from "@/lib/rss";
+import {
+  articleSlug,
+  fetchRssArticles,
+  findRssArticle,
+  isRssSource,
+  matchesArticleSlug,
+  type NormalizedRssArticle,
+} from "@/lib/rss";
 import { BRAND_NAME } from "@/lib/brand";
 import { isLowQualityHeadline } from "@/lib/news-quality";
+import { articleSummaryHref } from "@/lib/article-summary";
+import { ArticleNewsPanel } from "@/components/article-news-panel";
+import "@/components/darinol.css";
+import "./article-page.css";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.darinol.online";
+
+type ArticleSearchParams = {
+  title?: string | string[];
+  source?: string | string[];
+  url?: string | string[];
+  description?: string | string[];
+  publishedAt?: string | string[];
+};
+
+function firstSearchValue(value: string | string[] | undefined) {
+  return typeof value === "string" ? value : null;
+}
+
+function articleFromSearchParams(slug: string, params: ArticleSearchParams): NormalizedRssArticle | null {
+  const title = firstSearchValue(params.title)?.trim();
+  const source = firstSearchValue(params.source)?.trim();
+  const rawUrl = firstSearchValue(params.url);
+  if (!title || !source || !rawUrl || title.length > 300 || source.length > 120 || rawUrl.length > 2048) {
+    return null;
+  }
+
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+
+  const article: NormalizedRssArticle = {
+    title,
+    source: { name: source },
+    url: url.toString(),
+    description: firstSearchValue(params.description)?.slice(0, 600) ?? null,
+    image: null,
+    publishedAt: firstSearchValue(params.publishedAt)?.slice(0, 64) ?? null,
+  };
+
+  return isRssSource(source) && matchesArticleSlug(article, slug) ? article : null;
+}
+
+async function findArticleForPage(slug: string) {
+  try {
+    return await findRssArticle(slug);
+  } catch (error) {
+    console.error("Could not load the requested article from RSS feeds.", error);
+    return null;
+  }
+}
 
 function formatDate(value: string | null) {
   if (!value) return null;
@@ -36,7 +96,7 @@ function articleImageUrl(article: NormalizedRssArticle) {
   }
 }
 
-function relatedArticles(article: NormalizedRssArticle, articles: NormalizedRssArticle[]) {
+function otherArticles(article: NormalizedRssArticle, articles: NormalizedRssArticle[]) {
   const words = new Set(
     (article.title ?? "")
       .toLowerCase()
@@ -44,7 +104,7 @@ function relatedArticles(article: NormalizedRssArticle, articles: NormalizedRssA
       .filter((word) => word.length > 3),
   );
 
-  return articles
+  const candidates = articles
     .filter((candidate) => candidate.url && candidate.title && candidate.url !== article.url && !isLowQualityHeadline(candidate.title, candidate.source.name, candidate.url))
     .map((candidate) => {
       const sharedWords = (candidate.title ?? "")
@@ -52,22 +112,37 @@ function relatedArticles(article: NormalizedRssArticle, articles: NormalizedRssA
         .split(/[^a-z0-9]+/)
         .filter((word) => words.has(word)).length;
       const sameSource = candidate.source.name === article.source.name ? 1 : 0;
+      const publishedAt = candidate.publishedAt ? Date.parse(candidate.publishedAt) : 0;
 
-      return { candidate, score: sharedWords * 2 + sameSource };
-    })
+      return { candidate, score: sharedWords * 2 + sameSource, publishedAt: Number.isNaN(publishedAt) ? 0 : publishedAt };
+    });
+
+  const relevant = candidates
     .filter(({ score }) => score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3)
+    .sort((a, b) => b.score - a.score || b.publishedAt - a.publishedAt);
+  const recent = [...candidates].sort((a, b) => b.publishedAt - a.publishedAt);
+  const seenUrls = new Set<string>();
+
+  return [...relevant, ...recent]
+    .filter(({ candidate }) => {
+      if (!candidate.url || seenUrls.has(candidate.url)) return false;
+      seenUrls.add(candidate.url);
+      return true;
+    })
+    .slice(0, 8)
     .map(({ candidate }) => candidate);
 }
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<ArticleSearchParams>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const article = await findRssArticle(slug);
+  const query = await searchParams;
+  const article = articleFromSearchParams(slug, query) ?? await findArticleForPage(slug);
 
   if (!article?.title || isLowQualityHeadline(article.title, article.source.name, article.url)) {
     return {
@@ -110,13 +185,20 @@ export async function generateMetadata({
 
 export default async function ArticlePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<ArticleSearchParams>;
 }) {
   const { slug } = await params;
+  const query = await searchParams;
+  const queryArticle = articleFromSearchParams(slug, query);
   const [article, articles] = await Promise.all([
-    findRssArticle(slug),
-    fetchRssArticles().catch(() => []),
+    queryArticle ? Promise.resolve(queryArticle) : findArticleForPage(slug),
+    fetchRssArticles().catch((error: unknown) => {
+      console.error("Could not load other articles.", error);
+      return [];
+    }),
   ]);
 
   if (!article?.title || !article.url || isLowQualityHeadline(article.title, article.source.name, article.url)) notFound();
@@ -124,7 +206,7 @@ export default async function ArticlePage({
   const publishedDate = formatDate(article.publishedAt);
   const canonical = `${siteUrl}/artikel/${articleSlug(article.title, article.source.name)}`;
   const description = compactSummary(article.description, article.source.name);
-  const related = relatedArticles(article, articles);
+  const otherNews = otherArticles(article, articles);
   const articleImage = articleImageUrl(article);
   const structuredData = {
     "@context": "https://schema.org",
@@ -155,101 +237,104 @@ export default async function ArticlePage({
   };
 
   return (
-    <main className="min-h-screen bg-darinol-background px-4 py-6 sm:px-6 sm:py-10">
-      <div className="mx-auto w-full max-w-5xl">
-        <header className="flex items-center justify-between gap-4 border-b border-darinol-border/70 pb-5">
-          <a href="/" className="font-heading text-base font-bold text-darinol-text">
-            Darinol<span className="text-darinol-primaryInk">.id</span>
+    <main className="dn-root dn-article-root">
+      <div className="dn-orb dn-orb-1" aria-hidden="true" />
+      <div className="dn-orb dn-orb-2" aria-hidden="true" />
+      <header className="dn-header dn-article-header">
+        <div className="dn-wrap dn-header-in">
+          <a href="/" className="dn-logo">
+            Darinol<span className="dn-accent">.</span>
           </a>
-          <a
-            href="/"
-            className="tap-target inline-flex min-h-11 items-center rounded-full border border-darinol-border bg-darinol-surface/70 px-4 text-sm font-semibold text-darinol-text transition hover:border-darinol-primary/50"
-          >
-            Kembali ke radar
+          <a href="/" className="dn-btn dn-glass dn-btn-sm dn-article-back">
+            ← Kembali ke radar
           </a>
-        </header>
+        </div>
+      </header>
 
-        <article className="mx-auto mt-10 max-w-3xl">
-          <nav aria-label="Breadcrumb" className="mb-6 text-xs font-medium text-darinol-muted">
-            <a href="/" className="transition hover:text-darinol-primaryInk">
-              Radar tren
-            </a>
-            <span className="mx-2" aria-hidden="true">
-              /
-            </span>
-            <span aria-current="page">Ringkasan berita</span>
-          </nav>
+      <div className="dn-wrap dn-article-wrap">
+        <nav aria-label="Breadcrumb" className="dn-article-breadcrumb">
+          <a href="/">Radar</a>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">Ringkasan berita</span>
+        </nav>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wide text-darinol-muted">
-            <span className="rounded-full bg-darinol-primary/10 px-3 py-1 text-darinol-primaryInk">
-              Ringkasan berita
-            </span>
-            <span>{article.source.name}</span>
-          </div>
-          <h1 className="mt-5 font-heading text-3xl font-bold leading-[1.12] text-darinol-text sm:text-5xl">
-            {article.title}
-          </h1>
-          {publishedDate ? (
-            <time
-              dateTime={article.publishedAt ?? undefined}
-              className="mt-5 block text-sm font-medium text-darinol-muted"
+        <div className="dn-article-grid">
+          <article className="dn-glass dn-article-card" data-scroll-reveal>
+            <div className="dn-article-eyebrow">
+              <span className="dn-article-pill"><span className="dn-dot" />Ringkasan berita</span>
+              <span className="dn-article-source-name">{article.source.name}</span>
+            </div>
+            <h1 className="dn-article-title">{article.title}</h1>
+            <div className="dn-article-meta">
+              <span>Darinol Radar</span>
+              {publishedDate ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <time dateTime={article.publishedAt ?? undefined}>Dipublikasikan {publishedDate}</time>
+                </>
+              ) : null}
+            </div>
+
+            <section
+              aria-label="Ringkasan artikel"
+              className="dn-article-summary"
+              data-scroll-reveal
             >
-              Dipublikasikan {publishedDate}
-            </time>
-          ) : null}
-
-          <section
-            aria-label="Ringkasan artikel"
-            className="mt-10 border-l-4 border-darinol-primary bg-darinol-surface/60 px-5 py-5 sm:px-7 sm:py-6"
-          >
-            <p className="text-lg leading-8 text-darinol-text sm:text-xl sm:leading-9">{description}</p>
-          </section>
-
-          <div className="mt-8 border-t border-darinol-border/70 pt-6">
-            <p className="text-sm leading-6 text-darinol-muted">
-              {BRAND_NAME} menampilkan ringkasan dari feed publik dan tidak menyalin artikel penuh.
-              Baca laporan lengkap pada situs publisher asli.
-            </p>
-            <a
-              href={article.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="tap-target inline-flex min-h-11 items-center rounded-full bg-darinol-primaryFill px-5 text-sm font-semibold text-white transition hover:brightness-105"
-            >
-              Baca artikel lengkap di {article.source.name}
-            </a>
-            <a
-              href="/"
-              className="tap-target mt-3 inline-flex min-h-11 items-center rounded-full border border-darinol-border bg-darinol-surface/70 px-5 text-sm font-semibold text-darinol-text transition hover:border-darinol-primary/50 hover:text-darinol-primaryInk sm:ml-3 sm:mt-0"
-            >
-              Temukan tren lainnya
-            </a>
-          </div>
-
-          {related.length ? (
-            <section aria-labelledby="related-articles" className="mt-12 border-t border-darinol-border/70 pt-8">
-              <h2 id="related-articles" className="font-heading text-xl font-semibold text-darinol-text">
-                Artikel Terkait
-              </h2>
-              <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                {related.map((relatedArticle) => (
-                  <a
-                    key={`${relatedArticle.source.name}-${relatedArticle.url}`}
-                    href={`/artikel/${articleSlug(relatedArticle.title ?? "", relatedArticle.source.name)}`}
-                    className="group rounded-xl border border-darinol-border/70 bg-darinol-surface/50 p-4 transition hover:border-darinol-primary/50 hover:bg-darinol-surface"
-                  >
-                    <p className="text-sm font-semibold leading-snug text-darinol-text group-hover:text-darinol-primaryInk">
-                      {relatedArticle.title}
-                    </p>
-                    <p className="mt-3 text-xs font-medium text-darinol-muted">
-                      {relatedArticle.source.name}
-                    </p>
-                  </a>
-                ))}
-              </div>
+              <p className="dn-article-label"><span className="dn-dot" />Inti berita</p>
+              <p className="dn-article-summary-text">{description}</p>
             </section>
-          ) : null}
-        </article>
+
+            <p className="dn-article-disclaimer">
+              Ringkasan singkat dari feed publik. {BRAND_NAME} tidak menyalin artikel penuh;
+              buka sumber asli untuk membaca laporan selengkapnya.
+            </p>
+            <div className="dn-article-actions">
+              <a href={article.url} target="_blank" rel="noopener noreferrer" className="dn-btn dn-btn-primary">
+                Baca lengkap di {article.source.name} <span aria-hidden="true">↗</span>
+              </a>
+              <a href="/" className="dn-btn dn-glass">Temukan tren lainnya</a>
+            </div>
+          </article>
+
+          <ArticleNewsPanel>
+            <section aria-labelledby="other-news" className="dn-glass dn-article-related" data-scroll-reveal>
+              <div className="dn-article-related-heading">
+                <div>
+                  <p className="dn-article-label">Lanjutkan membaca</p>
+                  <h2 id="other-news">Berita lainnya</h2>
+                </div>
+                {otherNews.length ? <span>{otherNews.length} berita</span> : null}
+              </div>
+              {otherNews.length ? (
+                <div className="dn-article-related-list">
+                  {otherNews.map((otherArticle) => (
+                    <a
+                      key={`${otherArticle.source.name}-${otherArticle.url}`}
+                      href={articleSummaryHref({
+                        slug: articleSlug(otherArticle.title ?? "", otherArticle.source.name),
+                        title: otherArticle.title ?? "",
+                        source: otherArticle.source.name,
+                        url: otherArticle.url ?? "",
+                        description: otherArticle.description,
+                        publishedAt: otherArticle.publishedAt,
+                      })}
+                      className="dn-article-related-link"
+                    >
+                      <span className="dn-article-related-source">{otherArticle.source.name}</span>
+                      <span className="dn-article-related-title">{otherArticle.title}</span>
+                      <span className="dn-article-related-meta">
+                        {formatDate(otherArticle.publishedAt) ?? "Berita terbaru"}
+                      </span>
+                      <span className="dn-article-related-cta">Baca ringkasan <span aria-hidden="true">→</span></span>
+                    </a>
+                  ))}
+                </div>
+              ) : (
+                <p className="dn-article-related-empty">Belum ada berita lain yang tersedia saat ini.</p>
+              )}
+            </section>
+          </ArticleNewsPanel>
+        </div>
       </div>
       <script
         type="application/ld+json"

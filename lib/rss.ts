@@ -1,5 +1,6 @@
 import Parser from "rss-parser";
 import { unstable_cache } from "next/cache";
+import { beritaIndoSourceNames, fetchBeritaIndoArticles } from "@/lib/berita-indo";
 
 export type NormalizedRssArticle = {
   source: { name: string };
@@ -103,6 +104,14 @@ const rssSources = [
     url: "https://mediaindonesia.com/feed",
   },
   {
+    name: "Katadata",
+    url: "https://katadata.co.id/rss",
+  },
+  {
+    name: "JPNN",
+    url: "https://www.jpnn.com/rss",
+  },
+  {
     name: "Bisnis Indonesia",
     url: "https://www.bisnis.com/rss",
   },
@@ -152,7 +161,10 @@ const rssSources = [
   },
 ];
 
-const rssSourceNames = new Set(rssSources.map((source) => source.name));
+const rssSourceNames = new Set([
+  ...rssSources.map((source) => source.name),
+  ...beritaIndoSourceNames,
+]);
 const articleHistory = new Map<string, NormalizedRssArticle>();
 
 function extractArticleImage(item: Parser.Item & { enclosure?: { url?: string } }) {
@@ -203,37 +215,40 @@ export function matchesArticleSlug(
 }
 
 async function fetchRssArticlesUncached() {
-  const settledFeeds = await Promise.allSettled(
-    rssSources.map(async (source) => {
-      const feed = await parser.parseURL(source.url);
+  const [settledFeeds, beritaIndoArticles] = await Promise.all([
+    Promise.allSettled(
+      rssSources.map(async (source) => {
+        const feed = await parser.parseURL(source.url);
 
-      return feed.items.slice(0, 8).map(
-        (item): NormalizedRssArticle => ({
-          source: { name: source.name },
-          title: item.title ?? null,
-          description:
-            item.contentSnippet ??
-            item.summary ??
-            item.content?.replace(/<[^>]*>/g, " ").slice(0, 220) ??
-            null,
-          url: item.link ?? null,
-          image: extractArticleImage(item),
-          publishedAt: item.isoDate ?? item.pubDate ?? null,
-        }),
-      );
-    }),
-  );
+        return feed.items.slice(0, 8).map(
+          (item): NormalizedRssArticle => ({
+            source: { name: source.name },
+            title: item.title ?? null,
+            description:
+              item.contentSnippet ??
+              item.summary ??
+              item.content?.replace(/<[^>]*>/g, " ").slice(0, 220) ??
+              null,
+            url: item.link ?? null,
+            image: extractArticleImage(item),
+            publishedAt: item.isoDate ?? item.pubDate ?? null,
+          }),
+        );
+      }),
+    ),
+    fetchBeritaIndoArticles(),
+  ]);
 
   const articles = settledFeeds.flatMap((result) =>
     result.status === "fulfilled" ? result.value : [],
   );
 
-  return articles;
+  return [...articles, ...beritaIndoArticles];
 }
 
 const getCachedRssArticles = unstable_cache(
   fetchRssArticlesUncached,
-  ["darinol-rss-articles"],
+  ["darinol-rss-articles-v2"],
   { revalidate: 60 },
 );
 

@@ -107,6 +107,14 @@ button {
   cursor: pointer;
 }
 
+:where(button:not(:disabled), a[href]) {
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:where(button:not(:disabled), a[href]):active {
+  transform: scale(0.98);
+}
+
 ::selection {
   background: rgba(255, 122, 69, 0.22);
 }
@@ -185,6 +193,37 @@ button {
   animation: shimmer 1.4s ease-in-out infinite;
 }
 
+.loading-spinner {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: loading-spinner-rotate 800ms linear infinite;
+}
+
+@keyframes loading-spinner-rotate {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes loading-status-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+[data-scroll-reveal] {
+  animation: scroll-reveal-enter both;
+  animation-timeline: view();
+  animation-range: entry 0% entry 38%;
+}
+
+@keyframes scroll-reveal-enter {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
 .loading-overlay {
   position: fixed;
   inset: 0;
@@ -193,6 +232,7 @@ button {
   place-items: center;
   background: var(--color-background);
   transition: opacity 420ms ease;
+  animation: loading-overlay-enter 220ms ease-out both;
 }
 
 .loading-overlay-active {
@@ -209,6 +249,20 @@ button {
   place-items: center;
   width: min(82vw, 430px);
   height: min(78vh, 540px);
+}
+
+.loading-overlay-stage > div {
+  animation: loading-card-enter 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes loading-overlay-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes loading-card-enter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
 }
 
 .loading-video {
@@ -1251,9 +1305,18 @@ section[aria-label="Ringkasan radar"] > div + div {
   *::before,
   *::after {
     scroll-behavior: auto !important;
-    animation-duration: 0.001ms !important;
+    animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  [data-scroll-reveal] {
+    transform: none !important;
+    animation: none !important;
+  }
+
+  .loading-spinner {
+    animation: loading-status-pulse 1.4s ease-in-out infinite !important;
   }
 }
 
@@ -1408,13 +1471,30 @@ p { text-wrap: pretty; }
   animation: page-view-enter 200ms ease-out both;
 }
 
+.app-route-enter {
+  animation: app-route-enter 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @keyframes page-view-enter {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes app-route-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes app-route-enter-reduced {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .page-view-enter { animation: none; }
+  .app-route-enter {
+    animation: app-route-enter-reduced 150ms ease-out both !important;
+  }
 }
 
 /* Mobile navigation reads as one clear three-destination tab bar. */
@@ -2129,6 +2209,10 @@ p { text-wrap: pretty; }
 .terminal-home .trend-agent-header button:hover { border-color: #FF7A45; color: var(--color-text); }
 .terminal-home .trend-agent-content { display: grid; align-content: start; gap: 1rem; overflow-y: auto; overscroll-behavior: contain; padding: 1rem 1.15rem; }
 .terminal-home .trend-agent-section-title { margin: 0; color: var(--color-text); font-size: 0.88rem; font-weight: 650; }
+.terminal-home .trend-agent-turn { display: grid; gap: 0.35rem; }
+.terminal-home .trend-agent-turn > span { color: var(--color-muted); font: 600 0.65rem/1.3 var(--font-data), monospace; text-transform: uppercase; }
+.terminal-home .trend-agent-turn--user { justify-items: end; }
+.terminal-home .trend-agent-user-message { max-width: 90%; border: 1px solid rgb(var(--color-border)); border-radius: 0.65rem 0.65rem 0.15rem 0.65rem; padding: 0.75rem 0.85rem; background: var(--color-surface-raised); color: var(--color-text); font-size: 0.86rem; line-height: 1.55; white-space: pre-wrap; }
 .terminal-home .trend-agent-prompts { display: grid; gap: 0.5rem; margin-top: 0.6rem; }
 .terminal-home .trend-agent-prompts button { border: 1px solid rgb(var(--color-border)); border-radius: 0.55rem; padding: 0.7rem 0.75rem; background: var(--color-surface); color: var(--color-text); font-size: 0.82rem; line-height: 1.4; text-align: left; transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease; }
 .terminal-home .trend-agent-prompts button:hover { transform: translateY(-1px); border-color: #D4815D; box-shadow: 0 2px 7px rgb(26 26 26 / 0.07); }
@@ -2136,6 +2220,7 @@ p { text-wrap: pretty; }
 .terminal-home .trend-agent-answer,
 .terminal-home .trend-agent-error { border: 1px solid rgb(var(--color-border)); border-radius: 0.6rem; padding: 0.8rem 0.9rem; background: var(--color-surface); color: var(--color-text); font-size: 0.86rem; line-height: 1.55; }
 .terminal-home .trend-agent-answer { white-space: pre-wrap; border-color: rgb(255 122 69 / 0.24); background: #FFF8F3; }
+.terminal-home .trend-agent-tool-note { margin: 0.7rem 0 0; padding-top: 0.55rem; border-top: 1px solid rgb(255 122 69 / 0.2); color: var(--color-muted); font-size: 0.69rem; }
 .terminal-home .trend-agent-error { border-color: rgb(220 38 38 / 0.25); background: rgb(220 38 38 / 0.06); }
 .terminal-home .trend-agent-form { border-top: 1px solid rgb(var(--color-border)); padding: 0.85rem 1rem 1rem; background: var(--color-background); }
 .terminal-home .trend-agent-form > div { display: flex; align-items: flex-end; gap: 0.5rem; border: 1px solid rgb(var(--color-border)); border-radius: 0.65rem; padding: 0.4rem; background: var(--color-surface); }
